@@ -10,6 +10,7 @@ const iv = Buffer.alloc(16, 0); // Initialization vector
 const secureIvLength = 12;
 const secureSaltLength = 16;
 const secureKeyLength = 32;
+const secureAuthTagLength = 16;
 const shouldLog = String(config.get('loggingEnabled')).toLowerCase() === 'true';
 
 const generateToken = (params, algorithm) => {
@@ -46,7 +47,7 @@ const generateToken = (params, algorithm) => {
 
 const generateSecureToken = (params) => {
     const serviceId = params.serviceId;
-    const tokenKey = config.tokenKeys[(serviceId || '').toLowerCase()];
+    const tokenKey = config.tokenKeys?.[(serviceId || '').toLowerCase()] || '';
 
     let encrypted = '';
     let authTag = '';
@@ -55,9 +56,7 @@ const generateSecureToken = (params) => {
 
     if (!params.serviceId) {
         logError('serviceId is missing from the incoming parameters.');
-    } else if (tokenKey.length === 0) {
-        logError(`Token key is missing for service id: ${serviceId}`);
-    } else {
+    } else if (tokenKey.length > 0) {
         logger.info(`Using ${tokenKey === 'SERVICE_TOKEN_KEY' ? 'local' : 'Azure KV'} secret for service token key`);
         const saltBuffer = crypto.randomBytes(secureSaltLength);
         const ivBuffer = crypto.randomBytes(secureIvLength);
@@ -75,6 +74,8 @@ const generateSecureToken = (params) => {
         if (shouldLog) {
             logger.info(`Auth Tag : ${authTag}, IV : ${randomIv}, Salt : ${salt}`);
         }
+    } else {
+        logError(`Token key is missing for service id: ${serviceId}`);
     }
 
     return {
@@ -110,6 +111,12 @@ const verifySecureToken = (params, token, authTag, tokenIv, salt) => {
         const saltBuffer = Buffer.from(salt, 'base64');
         const ivBuffer = Buffer.from(tokenIv, 'base64');
         const authTagBuffer = Buffer.from(authTag, 'base64');
+
+        if (authTagBuffer.length !== secureAuthTagLength) {
+            logger.warn(`Secure token verification failed: invalid auth tag length ${authTagBuffer.length}`);
+            return false;
+        }
+
         const key = crypto.scryptSync(tokenKey, saltBuffer, secureKeyLength);
         const decipher = crypto.createDecipheriv(algorithmAesGcm256, key, ivBuffer);
         decipher.setAuthTag(authTagBuffer);
@@ -133,9 +140,7 @@ const verifyToken = (reqQuery) => {
         const hasSecureTokenParams = Boolean(authTag && tokenIv && salt);
         if (hasSecureTokenParams) {
             verified = verifySecureToken(params, token, authTag, tokenIv, salt);
-        }
-
-        if (!verified) {
+        } else {
             const myToken = generateToken(params).token;
             verified = myToken === token;
         }
