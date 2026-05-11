@@ -30,10 +30,14 @@ withPipeline(type, product, component) {
   }
 
   before('smoketest:preview') {
+    sh 'npx puppeteer install'
+
     sh 'rm -rf /home/jenkinsssh/.cache/ms-playwright && yarn install && yarn playwright install'
   }
 
   before('smoketest:aat') {
+    sh 'npx puppeteer install'
+
     sh 'rm -rf /home/jenkinsssh/.cache/ms-playwright && yarn install && yarn playwright install'
   }
 
@@ -49,6 +53,8 @@ withPipeline(type, product, component) {
 
   before('functionalTest:preview') {
     //This is to force the loading of preview.yaml instead of testing.yaml in PRs
+    sh 'npx puppeteer install'
+
     env.NODE_CONFIG_ENV = 'preview'
   }
 
