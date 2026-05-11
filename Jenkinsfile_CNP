@@ -1,9 +1,7 @@
 #!groovy
-
 import uk.gov.hmcts.contino.GithubAPI
 
-// Use your feature branch of cnp-jenkins-library here
-@Library('cnp-jenkins-library@dtspo-32102-1') _
+@Library("Infrastructure")
 
 def type = "nodejs"
 def product = "pcq"
